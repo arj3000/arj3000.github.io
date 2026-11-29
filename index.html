@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v15</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v16</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -264,7 +264,10 @@ async function poll2(){
   }catch(e){$("dot").className="live err";$("stat").textContent=SRC[srcI].n+": "+String(e&&e.message||e).slice(0,50);
     if(++fails>=3){fails=0;prxI=(prxI+1)%PRX.length;if(prxI===0)srcI=(srcI+1)%SRC.length}}
 }
-function go(code){const a=APS.find(x=>x[0]===code);cur=code;try{localStorage.setItem("tinyap",code)}catch(e){}
+let EXT=[];
+function only3dAirport(a){const d=0.03,w=d*1.7,box={type:"Polygon",coordinates:[[[a[3]-w,a[2]-d],[a[3]+w,a[2]-d],[a[3]+w,a[2]+d],[a[3]-w,a[2]+d],[a[3]-w,a[2]-d]]]};
+  EXT.forEach(([id,f])=>{try{map.setFilter(id,f?["all",f,["within",box]]:["within",box])}catch(e){}})}
+function go(code){const a=APS.find(x=>x[0]===code);only3dAirport(a);cur=code;try{localStorage.setItem("tinyap",code)}catch(e){}
   Object.values(planes).forEach(p=>scene&&scene.remove(p.o));planes={};sel=null;$("info").style.display="none";setOrigin(a);
   map.jumpTo({center:[a[3],a[2]],zoom:window.__z||15.3,pitch:58,bearing:-20});clearInterval(timer);poll();timer=setInterval(poll,2500)}
 $("ap").onchange=()=>go($("ap").value);
@@ -276,6 +279,7 @@ map.on("load",()=>{
   const firstSym=st.layers.find(l=>l.type==="symbol"||l.type==="fill-extrusion");
   map.addLayer({id:"sat",type:"raster",source:"sat",paint:{"raster-saturation":-0.1,"raster-contrast":0.08}},firstSym&&firstSym.id);
   st.layers.forEach(l=>{if((l.type==="fill"||l.type==="line")&&!/building/.test(l.id))try{map.setLayoutProperty(l.id,"visibility","none")}catch(e){}});
+  EXT=st.layers.filter(l=>l.type==="fill-extrusion").map(l=>[l.id,l.filter||null]);
   st.layers.forEach(l=>{if(l.type==="fill-extrusion"){try{map.setPaintProperty(l.id,"fill-extrusion-color","#e9e6df");map.setPaintProperty(l.id,"fill-extrusion-opacity",0.92)}catch(e){}}});
   st.layers.forEach(l=>{if(/aeroway/.test(l.id)&&l.type==="fill")map.setPaintProperty(l.id,"fill-color","#c9c3b6");
     if(/aeroway.*runway/.test(l.id)&&l.type==="line")map.setPaintProperty(l.id,"line-color","#3e4347");
