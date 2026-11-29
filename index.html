@@ -19,14 +19,15 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v11</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v12</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
 </div>
 <div id="info" class="pill"></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="https://unpkg.com/three@0.149.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.147.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 {
 const APS=[
@@ -171,7 +172,30 @@ function build(d,body,tail){
   shg.position.set(1.2,-1.2,0.06);shg.name="sh";g.add(shg);
   return g;
 }
+
+/* ---------- real FlightGear models + liveries (GPL) ---------- */
+const REAL={A318:31.4,A319:33.8,A19N:33.8,A320:37.6,A20N:37.6,A321:44.5,A21N:44.5};
+let A320M=null,LIV={};const texC={};
+fetch("models/liv/index.json").then(r=>r.json()).then(j=>LIV=j).catch(()=>{});
+new THREE.GLTFLoader().load("models/a320.glb",g=>{A320M=g.scene;
+  const box=new THREE.Box3().setFromObject(A320M);A320M.userData.zmin=box.min.y;
+  Object.values(planes).forEach(p=>{p.k=null})},undefined,e=>{$("stat").textContent="Model load failed"});
+function tex(u){if(!texC[u]){const t=new THREE.TextureLoader().load(u);t.flipY=false;t.encoding=THREE.sRGBEncoding;texC[u]=t}return texC[u]}
+function realModel(type,cs){
+  if(!A320M||!REAL[type])return null;
+  const code=(/^([A-Z]{3})\d/.exec(cs||"")||[])[1],c=code==="EJU"||code==="EZS"?"EZY":code==="SHT"||code==="CFE"||code==="EFW"?"BAW":code==="WUK"?"WZZ":code==="EAI"?"EIN":code;
+  const m=A320M.clone(true),has=c&&LIV[c]!==undefined;
+  m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();const n=o.material.name||"";
+    if(n==="Fuse-Main"&&has)o.material.map=tex("models/liv/"+c+"-f.jpg");
+    if(n==="engine-CFM56"&&has&&LIV[c])o.material.map=tex("models/liv/"+c+"-e.jpg");
+    if(n==="Fuse-Main"&&!has){o.material.map=null;o.material.color.set(0xf2f4f6)}
+    o.material.needsUpdate=true}});
+  const w=new THREE.Group(),inner=new THREE.Group();inner.add(m);
+  inner.matrixAutoUpdate=false;inner.matrix.set(0,0,-1,0, -1,0,0,0, 0,1,0,-A320M.userData.zmin, 0,0,0,1);
+  w.add(inner);w.scale.set(1,REAL[type]/37.6,1);return w;
+}
 function model(type,cat,cs,priv){
+  const rm=realModel(type,cs);if(rm)return rm;
   const d=D[type]||CATD[cat]||CATD.A3,al=airline(cs),body=al?al[1]:"#f4f6f8",tail=al?al[2]:priv?"#ff6fb5":"#7d8a96",k=(D[type]?type:"c"+cat)+body+tail;
   if(!geoCache[k])geoCache[k]=build(d,body,tail);
   return geoCache[k].clone();
@@ -182,7 +206,7 @@ let origin,oS,scene,cam,renderer;
 function setOrigin(a){origin=maplibregl.MercatorCoordinate.fromLngLat([a[3],a[2]],0);oS=origin.meterInMercatorCoordinateUnits()}
 const layer={id:"planes3d",type:"custom",renderingMode:"3d",
  onAdd(m,gl){cam=new T3.Camera();scene=new T3.Scene();
-  scene.add(new T3.AmbientLight(0xffffff,0.95));const dl=new T3.DirectionalLight(0xffffff,0.7);dl.position.set(-0.5,1,2);scene.add(dl);
+  scene.add(new T3.AmbientLight(0xffffff,0.95));scene.add(new T3.HemisphereLight(0xffffff,0x667766,0.4));const dl=new T3.DirectionalLight(0xffffff,0.7);dl.position.set(-0.5,1,2);scene.add(dl);
   renderer=new T3.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});renderer.autoClear=false},
  render(gl,matrix){
   const now=performance.now();
