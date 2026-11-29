@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v17</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v18</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -177,10 +177,20 @@ function build(d,body,tail){
 // key: [glb, livery-folder, livery material slot, base length m, real types {type:length}]
 const FGM={
  a320:["models/a320.glb","models/liv",["Fuse-Main"],{A318:31.4,A319:33.8,A19N:33.8,A320:37.6,A20N:37.6,A321:44.5,A21N:44.5}],
+ b738y:["models/b738y/model.glb","models/b738y",["737-800.png"],{B736:31.2,B737:33.6,B738:39.5,B739:42.1,B37M:35.6,B38M:39.5,B39M:42.2,B3XM:43.8}],
+ b763:["models/b763/model.glb","models/b763",["TFL.png"],{B762:48.5,B763:54.9,B764:61.4}],
+ b77f:["models/b77f/model.glb","models/b77f",["LIVERY:paint1.png","paint1.png"],{B77L:63.7,B77F:63.7,B772:63.7}],
+ a320v:["models/a320v/model.glb","models/a320v",["A320-NWA.png","NWA.png"],{A319:33.8,A320:37.6,A20N:37.6,A321:44.5,A21N:44.5}],
+ a332:["models/a332/model.glb","models/a332",["223_blank.png","243_blank.png"],{A332:58.8,A338:58.8,A333:63.7,A339:63.7}],
+ md11:["models/md11/model.glb","models/md11",["FED.png"],{MD11:61.6,MD1F:61.6}],
+ e195:["models/e195/model.glb","models/e195",["blank195.png"],{E195:38.7,E295:41.5,E190:36.2,E290:36.3}],
+ c750:["models/c750/model.glb","models/c750",["LIVERY:livery1.png","livery1.png"],{C750:22,C68A:19.4,C700:22.3,C56X:15.8,C560:16.9,C25A:13.9,C25B:15.6,C25C:16.3,C510:12.4,CL30:20.9,CL35:20.9,CL60:20.9,E55P:15.6,E50P:11.9,E545:20.7,LJ45:17.7,LJ75:17.7,LJ60:17.9,PC24:16.9,H25B:15.6,HDJT:13}],
+ glf5:["models/glf5/model.glb","models/glf5",["UFW1.png"],{GLF5:29.4,GLF6:30.4,GA6C:30.4,GLEX:30.3,GL5T:29.5,GL7T:33.8,GLF4:26.9,FA7X:23.2,FA8X:24.5,F900:20.2,F2TH:20.2,FA6X:25.7}],
+ b06:["models/b06/model.glb","models/b06",["texture.png"],{B06:12.1,EC35:12.2,EC45:13,A109:13,AW39:16.7,A139:16.7,AS50:12.9,AS55:12.9,AS65:13.7,EC30:12.9,R44:11.7,R22:8.8,S92:20.9,A169:14.6,EC75:16,AW89:19.8}],
  b744:["models/b744/model.glb","models/b744",["BOE.png"],{B741:70.6,B742:70.6,B743:70.6,B744:70.7,B748:76.3,A388:72.7}],
  b738:["models/b738/model.glb","models/b738",["737-800.png"],{B736:31.2,B737:33.6,B738:39.5,B739:42.1,B37M:35.6,B38M:39.5,B39M:42.2,B3XM:43.8}],
  b77w:["models/b77w/model.glb","models/b77w",["LIVERY:paint1.png","paint1.png"],{B772:63.7,B77L:63.7,B773:73.9,B77W:73.9,B778:70.9,B779:76.7}],
- b788:["models/b788/model.glb","models/b788",["LIVERY:BCA-Livery.png","BCA-Livery.png"],{B788:56.7,B763:54.9,B764:61.4}],
+ b788:["models/b788/model.glb","models/b788",["LIVERY:BCA-Livery.png","BCA-Livery.png"],{B788:56.7}],
  a333:["models/a333/model.glb","models/a333",["323_blank.png","343_blank.png"],{A332:58.8,A333:63.7,A338:58.8,A339:63.7,A343:63.7,A346:75.3}],
  at72:["models/at72/model.glb","models/at72",["ATR72-pax.png"],{AT72:27.2,AT75:27.2,AT76:27.2,AT73:27.2,AT43:22.7,AT45:22.7,AT46:22.7,SF34:19.7}],
  dh8d:["models/dh8d/model.glb","models/dh8d",["Q400_House.png"],{DH8D:32.8,DH8C:25.7,DH8B:22.3,DH8A:22.3}],
@@ -192,17 +202,20 @@ const FGM={
  e190:["models/e190/model.glb","models/e190",["blank190.png"],{E170:29.9,E75L:31.7,E75S:31.7,E175:31.7,E190:36.2,E195:38.7,E290:36.3,E295:41.5}],
  crj9:["models/crj9/model.glb","models/crj9",["CRJ900-Blank.png"],{CRJ2:26.8,CRJ7:32.5,CRJ9:36.4,CRJX:39.1}]
 };
-const T2K={};Object.entries(FGM).forEach(([k,v])=>Object.keys(v[3]).forEach(t=>T2K[t]=k));
+const T2K={};Object.entries(FGM).forEach(([k,v])=>Object.keys(v[3]).forEach(t=>(T2K[t]=T2K[t]||[]).push(k)));
+Object.entries(FGM).forEach(([k,c])=>fetch(c[1]+"/index.json").then(r=>r.json()).then(j=>{LIVIDX[k]=j;try{Object.values(planes).forEach(p=>p.k=null)}catch(e){}}).catch(()=>LIVIDX[k]={}));
 const LOADED={},LIVIDX={},texC={};
 function tex(u){if(!texC[u]){const t=new THREE.TextureLoader().load(u);t.flipY=false;t.encoding=THREE.sRGBEncoding;texC[u]=t}return texC[u]}
 function need(k){if(LOADED[k])return;LOADED[k]="loading";const c=FGM[k];
-  fetch(c[1]+"/index.json").then(r=>r.json()).then(j=>LIVIDX[k]=j).catch(()=>LIVIDX[k]={});
   new THREE.GLTFLoader().load(c[0],g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m);m.userData.b=b;LOADED[k]=m;
     Object.values(planes).forEach(p=>{if(T2K[p.type]===k)p.k=null});poll()},undefined,()=>{LOADED[k]="fail"})}
-const ALIAS={BEE:"BEE",LOG:"LOG",EJU:"EZY",EZS:"EZY",SHT:"BAW",CFE:"BAW",EFW:"BAW",WUK:"WZZ",EAI:"EIN",RUK:"RYR",TFL:"TOM",TUI:"TOM",KLC:"KLM",IBS:"IBE"};
+const ALIAS={NSZ:"NAX",NOZ:"NAX",TVF:"TRA",EWG:"EWE",BCS:"DHK",DHL:"DHK",JFA:"DHK",EJU:"EZY",EZS:"EZY",SHT:"BAW",CFE:"BAW",EFW:"BAW",WUK:"WZZ",EAI:"EIN",RUK:"RYR",TFL:"TOM",TUI:"TOM",KLC:"KLM",IBS:"IBE"};
 function realModel(type,cs){
-  const k=T2K[type];if(!k)return null;need(k);const M=LOADED[k];if(!M||typeof M==="string")return null;
-  const c=FGM[k],code0=(/^([A-Z]{3})\d/.exec(cs||"")||[])[1],code=ALIAS[code0]||code0,idx=LIVIDX[k]||{},has=code&&idx[code]!==undefined;
+  const ks=T2K[type];if(!ks)return null;
+  const code0=(/^([A-Z]{3})\d/.exec(cs||"")||[])[1],code=ALIAS[code0]||code0;
+  const k=ks.find(x=>code&&LIVIDX[x]&&LIVIDX[x][code]!==undefined)||ks[0];
+  need(k);const M=LOADED[k];if(!M||typeof M==="string")return null;
+  const c=FGM[k],idx=LIVIDX[k]||{},has=code&&idx[code]!==undefined;
   const m=M.clone(true);
   m.traverse(o=>{if(o.isMesh){const n=o.material.name||"";
     if(c[2].includes(n)){o.material=o.material.clone();
