@@ -89,8 +89,8 @@ async function loadLayout(a){
     const d=.045,b=[a[2]-d,a[3]-d*1.6,a[2]+d,a[3]+d*1.6].join(",");
     const q=`[out:json][timeout:60];(way["aeroway"](${b});node["aeroway"~"parking_position|gate|holding_position"](${b});way["building"]["aeroway"!~"."](${b}););out geom;`;
     $("stat").textContent="Building the airport…";
-    for(const o of OVP){try{const r=await fetch(o,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)continue;data=await r.json();break}catch(e){}}
-    if(!data){$("stat").textContent="Layout failed, retrying";setTimeout(()=>cur===a[0]&&loadLayout(a),15000);return}
+    let lerr="";for(const o of OVP){try{const r=await fetch(o,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)continue;data=await r.json();break}catch(e){lerr=e.message}}
+    if(!data){$("stat").textContent="Layout failed: "+lerr;setTimeout(()=>cur===a[0]&&loadLayout(a),15000);return}
     try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}
   }
   if(cur!==a[0])return;
@@ -143,7 +143,7 @@ async function poll(){
   const a=APS.find(x=>x[0]===cur);if(!a)return;
   try{
     const S=SRC[srcI],r=await fetch(PRX[prxI](S.u(a)),{cache:"no-store"});
-    if(!r.ok)throw 0;const j=await r.json(),now=performance.now(),seen=new Set();
+    if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json(),now=performance.now(),seen=new Set();
     (S.map?S.map(j):(j.ac||j.aircraft||[])).forEach(x=>{
       if(x.lat==null)return;seen.add(x.hex);
       const p=planes[x.hex]||(planes[x.hex]={hex:x.hex});
@@ -162,7 +162,7 @@ async function poll(){
     $("list").querySelectorAll("[data-h]").forEach(el=>el.onclick=()=>{const p=planes[el.dataset.h];if(p){map.setView([p.lat,p.lon],Math.max(map.getZoom(),15));show(p)}});
     const g=list.filter(o=>o.p.ground).length;
     $("dot").className="live";$("stat").textContent=`Live (${SRC[srcI].n}, route ${prxI+1}) · ${g} on ground · ${list.length-g} flying nearby`;
-  }catch(e){$("dot").className="live err";$("stat").textContent="Feed "+SRC[srcI].n+" via route "+(prxI+1)+" failed, trying next…";prxI=(prxI+1)%PRX.length;if(prxI===0)srcI=(srcI+1)%SRC.length}
+  }catch(e){$("dot").className="live err";$("stat").textContent=SRC[srcI].n+" r"+(prxI+1)+": "+String(e&&e.message||e).slice(0,60);prxI=(prxI+1)%PRX.length;if(prxI===0)srcI=(srcI+1)%SRC.length}
 }
 function anim(){
   const now=performance.now();
@@ -176,6 +176,7 @@ function go(code){
   Object.values(planes).forEach(p=>map.removeLayer(p.m));planes={};sel=null;$("info").style.display="none";
   map.setView([a[2],a[3]],14);loadLayout(a);clearInterval(timer);poll();timer=setInterval(poll,SRC[srcI].n==="OpenSky"?10000:2500);
 }
+window.onerror=(m,u,l)=>{$("stat").textContent="JS error: "+m+" line "+l};
 go(start);anim();
 }
 </script>
