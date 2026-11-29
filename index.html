@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v25</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v26</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -230,6 +230,10 @@ function realModel(type,cs){
 }
 function model(type,cat,cs,priv){
   const rm=realModel(type,cs);if(rm)return rm;
+  // no homemade shapes: until a real model is ready, show nothing (callsign label still shows)
+  if(T2K[type])return new THREE.Group();
+  const ks=['a320','b738','e190','c750','b06'],k=/^(A[1-7]|L)/.test(cat||'')?null:null;
+  return new THREE.Group();
   const d=D[type]||CATD[cat]||CATD.A3,al=airline(cs),body=al?al[1]:"#f4f6f8",tail=al?al[2]:priv?"#ff6fb5":"#7d8a96",k=(D[type]?type:"c"+cat)+body+tail;
   if(!geoCache[k])geoCache[k]=build(d,body,tail);
   return geoCache[k].clone();
