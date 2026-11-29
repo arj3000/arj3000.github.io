@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v12</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v13</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -258,6 +258,11 @@ $("tilt").onclick=()=>map.easeTo({pitch:map.getPitch()>10?0:60,duration:800});
 let spinning=false;$("spin").onclick=()=>{spinning=!spinning;const st=()=>{if(!spinning)return;map.easeTo({bearing:map.getBearing()+30,duration:4000,easing:t=>t});setTimeout(st,3950)};st()};
 map.on("load",()=>{
   const st=map.getStyle();
+  map.addSource("sat",{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:19,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"});
+  const firstSym=st.layers.find(l=>l.type==="symbol"||l.type==="fill-extrusion");
+  map.addLayer({id:"sat",type:"raster",source:"sat",paint:{"raster-saturation":-0.1,"raster-contrast":0.08}},firstSym&&firstSym.id);
+  st.layers.forEach(l=>{if((l.type==="fill"||l.type==="line")&&!/building/.test(l.id))try{map.setLayoutProperty(l.id,"visibility","none")}catch(e){}});
+  st.layers.forEach(l=>{if(l.type==="fill-extrusion"){try{map.setPaintProperty(l.id,"fill-extrusion-color","#e9e6df");map.setPaintProperty(l.id,"fill-extrusion-opacity",0.92)}catch(e){}}});
   st.layers.forEach(l=>{if(/aeroway/.test(l.id)&&l.type==="fill")map.setPaintProperty(l.id,"fill-color","#c9c3b6");
     if(/aeroway.*runway/.test(l.id)&&l.type==="line")map.setPaintProperty(l.id,"line-color","#3e4347");
     if(/aeroway.*taxiway/.test(l.id)&&l.type==="line")map.setPaintProperty(l.id,"line-color","#5a5f64")});
