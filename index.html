@@ -34,7 +34,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 <body>
 <div id="map"></div>
 <div class="top">
-  <div class="pill"><h1>Tiny UK</h1></div>
+  <div class="pill"><h1>Tiny UK <small style="opacity:.5;font-weight:400">v4</small></h1></div>
   <div class="pill"><select id="ap"></select></div>
   <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
   <div class="pill key"><span style="background:#ffc93c;margin-left:0"></span>On ground<span style="background:#7fd3ff"></span>Flying<span style="background:#ff6fb5"></span>Private</div>
@@ -68,6 +68,7 @@ const SRC=[
 const PRX=[u=>u,u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u),u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),u=>"https://corsproxy.io/?url="+encodeURIComponent(u)];
 let prxI=0,fails=0;
 const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+const tf=(u,o={},ms=6000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([51.8747,-0.3683],14);
@@ -89,7 +90,7 @@ async function loadLayout(a){
     const d=.045,b=[a[2]-d,a[3]-d*1.6,a[2]+d,a[3]+d*1.6].join(",");
     const q=`[out:json][timeout:60];(way["aeroway"](${b});node["aeroway"~"parking_position|gate|holding_position"](${b});way["building"]["aeroway"!~"."](${b}););out geom;`;
     $("stat").textContent="Building the airport…";
-    let lerr="";for(const o of OVP){try{const r=await fetch(o,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)continue;data=await r.json();break}catch(e){lerr=e.message}}
+    let lerr="";for(const o of OVP){try{const r=await tf(o,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)},25000);if(!r.ok)continue;data=await r.json();break}catch(e){lerr=e.message}}
     if(!data){$("stat").textContent="Layout failed: "+lerr;setTimeout(()=>cur===a[0]&&loadLayout(a),15000);return}
     try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}
   }
@@ -139,10 +140,11 @@ function show(p){
   <tr><td>Squawk</td><td>${esc(p.sq||"—")}</td></tr><tr><td>Built</td><td>${esc(p.year||"—")}</td></tr></table>`;
   $("x").onclick=()=>{sel=null;i.style.display="none"};
 }
-async function poll(){
+let busy=false;async function poll(){if(busy)return;busy=true;try{await poll2()}finally{busy=false}}
+async function poll2(){
   const a=APS.find(x=>x[0]===cur);if(!a)return;
   try{
-    const S=SRC[srcI],r=await fetch(PRX[prxI](S.u(a)),{cache:"no-store"});
+    const S=SRC[srcI],r=await tf(PRX[prxI](S.u(a)),{cache:"no-store"});
     if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json(),now=performance.now(),seen=new Set();
     (S.map?S.map(j):(j.ac||j.aircraft||[])).forEach(x=>{
       if(x.lat==null)return;seen.add(x.hex);
