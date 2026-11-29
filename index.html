@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v30</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v31</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button><button id="mapmode">Photo</button></div>
@@ -358,11 +358,19 @@ function addLayout(before){
     paint:{"fill-extrusion-color":["case",["==",["get","k"],"hangar"],"#dfe3e8",["==",["get","term"],1],"#f7f5f0","#ecebe6"],"fill-extrusion-height":["get","h"],"fill-extrusion-opacity":0.97}});
   L({id:"lay-stand-lbl",type:"symbol",source:"lay",filter:["all",["==",["get","k"],"parking_position"],["!=",["get","ref"],""]],minzoom:16,layout:{"text-field":["get","ref"],"text-font":["Noto Sans Bold"],"text-size":10,"text-offset":[0,1]},paint:{"text-color":"#6b4a2a","text-halo-color":"#f5ead8","text-halo-width":1}});
 }
+let ART={},artBefore;fetch("art/index.json").then(r=>r.json()).then(j=>{ART=j;try{showArt()}catch(e){}}).catch(()=>{});
+function showArt(){try{if(map.getLayer("art"))map.removeLayer("art");if(map.getSource("art"))map.removeSource("art")}catch(e){}
+  const c=ART[cur];const hasArt=!!c&&MAPMODE==="art";
+  ["lay-apron","lay-rwy-a","lay-twy","lay-rwy","lay-rwy-edge","lay-rwy-cl","lay-twy-cl","lay-hold","lay-stand","lay-stand-lbl"].forEach(id=>{try{map.setLayoutProperty(id,"visibility",MAPMODE==="art"&&!hasArt?"visible":"none")}catch(e){}});
+  if(!hasArt)return;
+  map.addSource("art",{type:"image",url:"art/"+cur+".jpg",coordinates:c});
+  map.addLayer({id:"art",type:"raster",source:"art",paint:{"raster-fade-duration":0}},map.getLayer("lay-bld")?"lay-bld":artBefore)}
 function applyMapMode(){const art=MAPMODE==="art";
   ["lay-grass","lay-apron","lay-rwy-a","lay-twy","lay-rwy","lay-rwy-edge","lay-rwy-cl","lay-twy-cl","lay-hold","lay-stand","lay-bld","lay-stand-lbl"].forEach(id=>{try{map.setLayoutProperty(id,"visibility",art?"visible":"none")}catch(e){}});
   try{map.setLayoutProperty("sat","visibility",art?"none":"visible")}catch(e){}
   EXT.forEach(([id])=>{try{map.setLayoutProperty(id,"visibility",art?"none":"visible")}catch(e){}});
-  try{$("mapmode").textContent=art?"Photo":"Map"}catch(e){}}
+  try{$("mapmode").textContent=art?"Photo":"Map"}catch(e){}
+  try{showArt()}catch(e){}}
 let EXT=[];
 function circ(a,km,n=96){const r=[];for(let i=0;i<=n;i++){const t=i/n*2*Math.PI;r.push([a[3]+km/(111.32*Math.cos(a[2]*Math.PI/180))*Math.sin(t),a[2]+km/111.32*Math.cos(t)])}return r}
 function only3dAirport(a){try{const R=4.2,box={type:"Polygon",coordinates:[circ(a,R)]};
@@ -373,7 +381,7 @@ function saveParked(){try{const a=Object.values(planes).filter(p=>p.parked).map(
 function loadParked(code){try{const a=JSON.parse(localStorage.getItem("parked_"+code)||"[]");const now=performance.now();
   a.forEach(x=>{if(Date.now()-x.parkedAt>24*3600e3||planes[x.hex])return;const p=planes[x.hex]={...x,ground:true,gs:0,alt:0,parked:true,t:now};
     if(scene){p.o=model(p.type,p.cat,p.cs,false);p.k=(p.type||"")+(p.cs||"").slice(0,3);scene.add(p.o)}})}catch(e){}}
-function go(code){const a=APS.find(x=>x[0]===code);only3dAirport(a);setLayout({type:"FeatureCollection",features:[]});loadLayout(a);cur=code;try{localStorage.setItem("tinyap",code)}catch(e){}
+function go(code){const a=APS.find(x=>x[0]===code);only3dAirport(a);setLayout({type:"FeatureCollection",features:[]});loadLayout(a);setTimeout(()=>{try{showArt()}catch(e){}},50);cur=code;try{localStorage.setItem("tinyap",code)}catch(e){}
   Object.values(planes).forEach(p=>scene&&scene.remove(p.o));planes={};sel=null;$("info").style.display="none";setOrigin(a);
   map.jumpTo({center:[a[3],a[2]],zoom:window.__z||15.3,pitch:58,bearing:-20});loadParked(code);clearInterval(timer);poll();timer=setInterval(poll,5000)}
 $("ap").onchange=()=>go($("ap").value);
@@ -392,7 +400,7 @@ function startUp(){
   T(()=>map.addSource("mask",{type:"geojson",data:{type:"FeatureCollection",features:[]}}),"mask");
   T(()=>map.addLayer({id:"mask",type:"fill",source:"mask",paint:{"fill-color":"#e4e7e3","fill-opacity":1}},before),"mask2");
   T(()=>map.addSource("mask-in",{type:"geojson",data:{type:"FeatureCollection",features:[]}}),"maskin");
-  T(()=>addLayout(before),"layout");
+  artBefore=before;T(()=>addLayout(before),"layout");
   (st.layers||[]).forEach(l=>{
     if((l.type==="fill"||l.type==="line"||l.type==="symbol")&&!/building/.test(l.id)){try{map.setLayoutProperty(l.id,"visibility","none")}catch(e){}}
     if(l.type==="fill-extrusion"){EXT.push([l.id,l.filter||null]);try{map.setPaintProperty(l.id,"fill-extrusion-color","#e9e6df");map.setPaintProperty(l.id,"fill-extrusion-opacity",0.92)}catch(e){}}
