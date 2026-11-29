@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v22</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v23</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -269,13 +269,19 @@ function show(p){sel=p.hex;const i=$("info");i.style.display="block";const al=ai
 
 async function poll(){if(poll.b)return;poll.b=1;try{await poll2()}finally{poll.b=0}}
 let goodS=0,goodP=0,fullFails=0,lastOK=0;
-let lastErr="";
+let lastErr="",best=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fetchAny(a){
-  const tries=[];
-  SRC.forEach((S,si)=>PRX.forEach((P,pi)=>{if(pi>1)return;tries.push((async()=>{
-    const r=await tf(P(S.u(a)),{cache:"no-store"},7000);if(!r.ok)throw new Error(S.n+" "+r.status);
-    const j=await r.json(),list=S.map?S.map(j):(j.ac||j.aircraft);if(!Array.isArray(list))throw new Error(S.n+" bad data");return [S,list]})())}));
-  try{return await Promise.any(tries)}catch(e){lastErr=(e.errors||[]).map(x=>String(x&&x.message).slice(0,24)).join(" | ");throw e}
+  const combos=[];SRC.forEach((S,si)=>PRX.forEach((P,pi)=>combos.push([si,pi])));
+  if(best)combos.sort((x,y)=>(y[0]===best[0]&&y[1]===best[1])-(x[0]===best[0]&&x[1]===best[1]));
+  const errs=[];let done=false;
+  const tries=combos.map(([si,pi],i)=>(async()=>{
+    await sleep(i===0?0:1500+i*700);if(done)throw new Error("skip");
+    const S=SRC[si],r=await tf(PRX[pi](S.u(a)),{cache:"no-store"},12000);
+    if(!r.ok)throw new Error(S.n+"/"+(pi+1)+" "+r.status);
+    const j=await r.json(),list=S.map?S.map(j):(j.ac||j.aircraft);if(!Array.isArray(list))throw new Error(S.n+" bad");
+    done=true;best=[si,pi];return [S,list]})().catch(e=>{errs.push(String(e.message).slice(0,22));throw e}));
+  try{return await Promise.any(tries)}catch(e){lastErr=errs.filter(x=>x!=="skip").slice(0,4).join(" | ");throw e}
 }
 async function poll2(){
   const a=APS.find(x=>x[0]===cur);if(!a||!scene)return;
@@ -301,7 +307,7 @@ function only3dAirport(a){try{const R=4.2,box={type:"Polygon",coordinates:[circ(
   EXT.forEach(([id,f])=>{try{map.setFilter(id,["within",box])}catch(e){}})}catch(e){}}
 function go(code){const a=APS.find(x=>x[0]===code);only3dAirport(a);cur=code;try{localStorage.setItem("tinyap",code)}catch(e){}
   Object.values(planes).forEach(p=>scene&&scene.remove(p.o));planes={};sel=null;$("info").style.display="none";setOrigin(a);
-  map.jumpTo({center:[a[3],a[2]],zoom:window.__z||15.3,pitch:58,bearing:-20});clearInterval(timer);poll();timer=setInterval(poll,3000)}
+  map.jumpTo({center:[a[3],a[2]],zoom:window.__z||15.3,pitch:58,bearing:-20});clearInterval(timer);poll();timer=setInterval(poll,5000)}
 $("ap").onchange=()=>go($("ap").value);
 $("tilt").onclick=()=>map.easeTo({pitch:map.getPitch()>10?0:60,duration:800});
 let spinning=false;$("spin").onclick=()=>{spinning=!spinning;const st=()=>{if(!spinning)return;map.easeTo({bearing:map.getBearing()+30,duration:4000,easing:t=>t});setTimeout(st,3950)};st()};
