@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v23</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v24</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -85,8 +85,8 @@ const SRC=[
 {n:"airplanes.live",u:a=>`https://api.airplanes.live/v2/point/${a[2]}/${a[3]}/25`},
 {n:"OpenSky",u:a=>`https://opensky-network.org/api/states/all?extended=1&lamin=${a[2]-.4}&lomin=${a[3]-.65}&lamax=${a[2]+.4}&lomax=${a[3]+.65}`,
  map:d=>(d.states||[]).map(v=>({hex:v[0],flight:v[1],lon:v[5],lat:v[6],alt_baro:v[8]?"ground":(v[7]!=null?v[7]*3.281:null),gs:v[9]!=null?v[9]*1.944:null,track:v[10],squawk:v[14],category:v[17]>=2&&v[17]<=6?"A"+(v[17]-1):null}))}];
-const W="https://tinyuk.alex-johnson888.workers.dev/?u=";
-const PRX=[u=>W+encodeURIComponent(u),u=>u,u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u),u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),u=>"https://corsproxy.io/?url="+encodeURIComponent(u)];
+const W="https://tinyuk.alex-johnson888.workers.dev/?u=";let coolUntil=0;
+const PRX=[u=>W+encodeURIComponent(u),u=>u,u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u),u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u)];
 let prxI=0,fails=0;
 const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const tf=(u,o={},ms=6000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
@@ -267,7 +267,7 @@ function show(p){sel=p.hex;const i=$("info");i.style.display="block";const al=ai
   <tr><td>Squawk</td><td>${esc(p.sq||"—")}</td></tr></table>`;
   $("x").onclick=()=>{sel=null;i.style.display="none"}}
 
-async function poll(){if(poll.b)return;poll.b=1;try{await poll2()}finally{poll.b=0}}
+async function poll(){if(Date.now()<coolUntil){$("stat").textContent="Feed asked us to slow down, waiting "+Math.ceil((coolUntil-Date.now())/1000)+"s";return}if(poll.b)return;poll.b=1;try{await poll2()}finally{poll.b=0}}
 let goodS=0,goodP=0,fullFails=0,lastOK=0;
 let lastErr="",best=null;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -278,6 +278,7 @@ async function fetchAny(a){
   const tries=combos.map(([si,pi],i)=>(async()=>{
     await sleep(i===0?0:1500+i*700);if(done)throw new Error("skip");
     const S=SRC[si],r=await tf(PRX[pi](S.u(a)),{cache:"no-store"},12000);
+    if(r.status===429)coolUntil=Date.now()+30000;
     if(!r.ok)throw new Error(S.n+"/"+(pi+1)+" "+r.status);
     const j=await r.json(),list=S.map?S.map(j):(j.ac||j.aircraft);if(!Array.isArray(list))throw new Error(S.n+" bad");
     done=true;best=[si,pi];return [S,list]})().catch(e=>{errs.push(String(e.message).slice(0,22));throw e}));
