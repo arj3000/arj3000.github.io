@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v27</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v28</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -86,7 +86,8 @@ const SRC=[
 {n:"OpenSky",u:a=>`https://opensky-network.org/api/states/all?extended=1&lamin=${a[2]-.4}&lomin=${a[3]-.65}&lamax=${a[2]+.4}&lomax=${a[3]+.65}`,
  map:d=>(d.states||[]).map(v=>({hex:v[0],flight:v[1],lon:v[5],lat:v[6],alt_baro:v[8]?"ground":(v[7]!=null?v[7]*3.281:null),gs:v[9]!=null?v[9]*1.944:null,track:v[10],squawk:v[14],category:v[17]>=2&&v[17]<=6?"A"+(v[17]-1):null}))}];
 const W="https://tinyuk.alex-johnson888.workers.dev/?u=";let coolUntil=0;const COOL={};
-const PRX=[u=>W+encodeURIComponent(u),u=>u,u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u),u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u)];
+const RR="https://arj3000-github-io.onrender.com/?u=";
+const PRX=[u=>RR+encodeURIComponent(u),u=>W+encodeURIComponent(u),u=>u,u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u),u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u)];
 let prxI=0,fails=0;
 const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const tf=(u,o={},ms=6000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
