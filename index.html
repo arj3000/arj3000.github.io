@@ -65,6 +65,8 @@ const SRC=[
 {n:"airplanes.live",u:a=>`https://api.airplanes.live/v2/point/${a[2]}/${a[3]}/25`},
 {n:"OpenSky",u:a=>`https://opensky-network.org/api/states/all?extended=1&lamin=${a[2]-.4}&lomin=${a[3]-.65}&lamax=${a[2]+.4}&lomax=${a[3]+.65}`,
  map:d=>(d.states||[]).map(v=>({hex:v[0],flight:v[1],lon:v[5],lat:v[6],alt_baro:v[8]?"ground":(v[7]!=null?v[7]*3.281:null),gs:v[9]!=null?v[9]*1.944:null,track:v[10],squawk:v[14],category:v[17]>=2&&v[17]<=6?"A"+(v[17]-1):null}))}];
+const PRX=[u=>u,u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u),u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),u=>"https://corsproxy.io/?url="+encodeURIComponent(u)];
+let prxI=0,fails=0;
 const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -140,7 +142,7 @@ function show(p){
 async function poll(){
   const a=APS.find(x=>x[0]===cur);if(!a)return;
   try{
-    const S=SRC[srcI],r=await fetch(S.u(a),{cache:"no-store"});
+    const S=SRC[srcI],r=await fetch(PRX[prxI](S.u(a)),{cache:"no-store"});
     if(!r.ok)throw 0;const j=await r.json(),now=performance.now(),seen=new Set();
     (S.map?S.map(j):(j.ac||j.aircraft||[])).forEach(x=>{
       if(x.lat==null)return;seen.add(x.hex);
@@ -159,8 +161,8 @@ async function poll(){
     $("list").innerHTML=list.length?list.map(o=>`<div data-h="${esc(o.p.hex)}"><span>${o.p.ground?"🟡":"🔵"} ${esc(o.p.cs||o.p.reg||o.p.hex)}</span><span style="opacity:.7">${esc(o.p.type||"")}</span></div>`).join(""):"<i>No aircraft right now</i>";
     $("list").querySelectorAll("[data-h]").forEach(el=>el.onclick=()=>{const p=planes[el.dataset.h];if(p){map.setView([p.lat,p.lon],Math.max(map.getZoom(),15));show(p)}});
     const g=list.filter(o=>o.p.ground).length;
-    $("dot").className="live";$("stat").textContent=`Live (${SRC[srcI].n}) · ${g} on ground · ${list.length-g} flying nearby`;
-  }catch(e){$("dot").className="live err";$("stat").textContent="Feed "+SRC[srcI].n+" failed, trying next…";srcI=(srcI+1)%SRC.length}
+    $("dot").className="live";$("stat").textContent=`Live (${SRC[srcI].n}, route ${prxI+1}) · ${g} on ground · ${list.length-g} flying nearby`;
+  }catch(e){$("dot").className="live err";$("stat").textContent="Feed "+SRC[srcI].n+" via route "+(prxI+1)+" failed, trying next…";prxI=(prxI+1)%PRX.length;if(prxI===0)srcI=(srcI+1)%SRC.length}
 }
 function anim(){
   const now=performance.now();
