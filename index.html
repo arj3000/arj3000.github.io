@@ -163,9 +163,9 @@ async function poll2(){
     const list=Object.values(planes).map(p=>({p,d:Math.hypot(p.lat-a[2],(p.lon-a[3])*Math.cos(a[2]*Math.PI/180))})).sort((x,y)=>(y.p.ground-x.p.ground)||x.d-y.d);
     $("list").innerHTML=list.length?list.map(o=>`<div data-h="${esc(o.p.hex)}"><span>${o.p.ground?"🟡":"🔵"} ${esc(o.p.cs||o.p.reg||o.p.hex)}</span><span style="opacity:.7">${esc(o.p.type||"")}</span></div>`).join(""):"<i>No aircraft right now</i>";
     $("list").querySelectorAll("[data-h]").forEach(el=>el.onclick=()=>{const p=planes[el.dataset.h];if(p){map.setView([p.lat,p.lon],Math.max(map.getZoom(),15));show(p)}});
-    const g=list.filter(o=>o.p.ground).length;
+    fails=0;const g=list.filter(o=>o.p.ground).length;
     $("dot").className="live";$("stat").textContent=`Live (${SRC[srcI].n}, route ${prxI+1}) · ${g} on ground · ${list.length-g} flying nearby`;
-  }catch(e){$("dot").className="live err";$("stat").textContent=SRC[srcI].n+" r"+(prxI+1)+": "+String(e&&e.message||e).slice(0,60);prxI=(prxI+1)%PRX.length;if(prxI===0)srcI=(srcI+1)%SRC.length}
+  }catch(e){$("dot").className="live err";$("stat").textContent=SRC[srcI].n+" r"+(prxI+1)+": "+String(e&&e.message||e).slice(0,60);if(++fails>=3){fails=0;prxI=(prxI+1)%PRX.length;if(prxI===0)srcI=(srcI+1)%SRC.length}}
 }
 function anim(){
   const now=performance.now();
