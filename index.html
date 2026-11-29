@@ -42,6 +42,8 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 <div id="list" class="pill"></div>
 <div id="info" class="pill"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>var halloween=false,atcStyle=false,squareMania=false,usp={has:()=>false,getInt:()=>0};</script>
+<script src="markers.js"></script>
 <script>
 {
 const APS=[
@@ -195,11 +197,14 @@ async function loadLayout(a){
 let MPP=1;
 function icon(p){
   const d=D[p.type]||CATD[p.cat]||CATD.A3;
-  const al=airline(p.cs),body=al?al[1]:p.priv?"#f6eef9":"#f2f4f6",tail=al?al[2]:p.priv?"#ff6fb5":"#8a96a3";
-  const [vb,g,box]=plan(d,body,tail);
-  const s=Math.max(18,Math.min(260,box/MPP)),ring=p.ground?"#ffc93c":"#7fd3ff";
+  const al=airline(p.cs),body=al?al[2]:p.priv?"#ff6fb5":"#e8edf2";
+  const td={p2:"L2T",p1:"L1P",h:"H1T",r2:"L2J",r3:"L3J",w2:"L2J",w4:"L4J"}[d[3]],wtc=d[1]>45?"H":d[1]>20?"M":"L";
+  let m;try{m=getBaseMarker(p.cat,p.type,td,wtc,"adsb_icao",p.alt,false)}catch(e){m=["airliner",1]}
+  const sh=shapes[m[0]]||shapes.airliner;
+  const s=Math.max(20,Math.min(280,d[1]/MPP*1.15)),ring=p.ground?"#ffc93c":"#ffffff";
+  let svg=svgShapeToSVG(sh,body,ring,s<40?0.6:0.4,1).replace(/width="[^"]*" height="[^"]*"/,`width="${s}" height="${s}"`);
   return L.divIcon({className:"pl",iconSize:[s,s],iconAnchor:[s/2,s/2],
-    html:`<div class="r" style="width:${s}px;height:${s}px;transform:rotate(${p.trk||0}deg);filter:drop-shadow(0 0 1.5px ${ring}) drop-shadow(0 2px 2px rgba(0,0,0,.6))"><svg viewBox="${vb}" width="${s}" height="${s}">${g}</svg></div><div class="lbl" style="left:${s/2+4}px">${esc(p.cs)}</div>`});
+    html:`<div class="r" style="width:${s}px;height:${s}px;transform:rotate(${p.trk||0}deg);filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))">${svg}</div><div class="lbl" style="left:${s/2+4}px">${esc(p.cs)}</div>`});
 }
 function show(p){
   sel=p.hex;const i=$("info");i.style.display="block";
