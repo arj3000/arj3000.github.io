@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v13</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v15</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -174,25 +174,39 @@ function build(d,body,tail){
 }
 
 /* ---------- real FlightGear models + liveries (GPL) ---------- */
-const REAL={A318:31.4,A319:33.8,A19N:33.8,A320:37.6,A20N:37.6,A321:44.5,A21N:44.5};
-let A320M=null,LIV={};const texC={};
-fetch("models/liv/index.json").then(r=>r.json()).then(j=>LIV=j).catch(()=>{});
-new THREE.GLTFLoader().load("models/a320.glb",g=>{A320M=g.scene;
-  const box=new THREE.Box3().setFromObject(A320M);A320M.userData.zmin=box.min.y;
-  Object.values(planes).forEach(p=>{p.k=null})},undefined,e=>{$("stat").textContent="Model load failed"});
+// key: [glb, livery-folder, livery material slot, base length m, real types {type:length}]
+const FGM={
+ a320:["models/a320.glb","models/liv",["Fuse-Main"],{A318:31.4,A319:33.8,A19N:33.8,A320:37.6,A20N:37.6,A321:44.5,A21N:44.5}],
+ b744:["models/b744/model.glb","models/b744",["BOE.png"],{B741:70.6,B742:70.6,B743:70.6,B744:70.7,B748:76.3,A388:72.7}],
+ b738:["models/b738/model.glb","models/b738",["737-800.png"],{B736:31.2,B737:33.6,B738:39.5,B739:42.1,B37M:35.6,B38M:39.5,B39M:42.2,B3XM:43.8,B752:47.3,B753:54.4}],
+ b77w:["models/b77w/model.glb","models/b77w",["LIVERY:paint1.png","paint1.png"],{B772:63.7,B77L:63.7,B773:73.9,B77W:73.9,B778:70.9,B779:76.7}],
+ b788:["models/b788/model.glb","models/b788",["LIVERY:BCA-Livery.png","BCA-Livery.png"],{B788:56.7,B789:62.8,B78X:68.3,B763:54.9,B764:61.4}],
+ a333:["models/a333/model.glb","models/a333",["323_blank.png","343_blank.png"],{A332:58.8,A333:63.7,A338:58.8,A339:63.7,A359:66.8,A35K:73.8,A343:63.7,A346:75.3}],
+ at75:["models/at75/model.glb","models/at75",["EXK.png"],{AT72:27.2,AT75:27.2,AT76:27.2,AT43:22.7,AT45:22.7,AT46:22.7,DH8D:32.8,DH8C:25.7,DH8A:22.3,SF34:19.7}],
+ e190:["models/e190/model.glb","models/e190",["blank190.png"],{E170:29.9,E75L:31.7,E75S:31.7,E175:31.7,E190:36.2,E195:38.7,E290:36.3,E295:41.5,BCS1:35,BCS3:38.7}],
+ crj9:["models/crj9/model.glb","models/crj9",["CRJ900-Blank.png"],{CRJ2:26.8,CRJ7:32.5,CRJ9:36.4,CRJX:39.1}]
+};
+const T2K={};Object.entries(FGM).forEach(([k,v])=>Object.keys(v[3]).forEach(t=>T2K[t]=k));
+const LOADED={},LIVIDX={},texC={};
 function tex(u){if(!texC[u]){const t=new THREE.TextureLoader().load(u);t.flipY=false;t.encoding=THREE.sRGBEncoding;texC[u]=t}return texC[u]}
+function need(k){if(LOADED[k])return;LOADED[k]="loading";const c=FGM[k];
+  fetch(c[1]+"/index.json").then(r=>r.json()).then(j=>LIVIDX[k]=j).catch(()=>LIVIDX[k]={});
+  new THREE.GLTFLoader().load(c[0],g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m);m.userData.b=b;LOADED[k]=m;
+    Object.values(planes).forEach(p=>{if(T2K[p.type]===k)p.k=null});poll()},undefined,()=>{LOADED[k]="fail"})}
+const ALIAS={EJU:"EZY",EZS:"EZY",SHT:"BAW",CFE:"BAW",EFW:"BAW",WUK:"WZZ",EAI:"EIN",RUK:"RYR",TFL:"TOM",TUI:"TOM",KLC:"KLM",IBS:"IBE"};
 function realModel(type,cs){
-  if(!A320M||!REAL[type])return null;
-  const code=(/^([A-Z]{3})\d/.exec(cs||"")||[])[1],c=code==="EJU"||code==="EZS"?"EZY":code==="SHT"||code==="CFE"||code==="EFW"?"BAW":code==="WUK"?"WZZ":code==="EAI"?"EIN":code;
-  const m=A320M.clone(true),has=c&&LIV[c]!==undefined;
-  m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();const n=o.material.name||"";
-    if(n==="Fuse-Main"&&has)o.material.map=tex("models/liv/"+c+"-f.jpg");
-    if(n==="engine-CFM56"&&has&&LIV[c])o.material.map=tex("models/liv/"+c+"-e.jpg");
-    if(n==="Fuse-Main"&&!has){o.material.map=null;o.material.color.set(0xf2f4f6)}
-    o.material.needsUpdate=true}});
+  const k=T2K[type];if(!k)return null;need(k);const M=LOADED[k];if(!M||typeof M==="string")return null;
+  const c=FGM[k],code0=(/^([A-Z]{3})\d/.exec(cs||"")||[])[1],code=ALIAS[code0]||code0,idx=LIVIDX[k]||{},has=code&&idx[code]!==undefined;
+  const m=M.clone(true);
+  m.traverse(o=>{if(o.isMesh){const n=o.material.name||"";
+    if(c[2].includes(n)){o.material=o.material.clone();
+      if(has)o.material.map=tex(c[1]+"/"+code+(k==="a320"?"-f":"")+".jpg");else{o.material.map=null;o.material.color.set(0xf2f4f6)}o.material.needsUpdate=true}
+    if(k==="a320"&&n==="engine-CFM56"&&has&&idx[code]){o.material=o.material.clone();o.material.map=tex(c[1]+"/"+code+"-e.jpg")}}});
+  const b=M.userData.b,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
   const w=new THREE.Group(),inner=new THREE.Group();inner.add(m);
-  inner.matrixAutoUpdate=false;inner.matrix.set(0,0,-1,0, -1,0,0,0, 0,1,0,-A320M.userData.zmin, 0,0,0,1);
-  w.add(inner);w.scale.set(1,REAL[type]/37.6,1);return w;
+  // AC frame: x aft, y up, z side  -> world: nose +Y, up +Z
+  inner.matrixAutoUpdate=false;inner.matrix.set(0,0,-1,cz, -1,0,0,cx, 0,1,0,-b.min.y, 0,0,0,1);
+  w.add(inner);w.scale.set(1,c[3][type]/(b.max.x-b.min.x),1);return w;
 }
 function model(type,cat,cs,priv){
   const rm=realModel(type,cs);if(rm)return rm;
