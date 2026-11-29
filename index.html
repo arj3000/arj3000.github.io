@@ -19,7 +19,7 @@ select{font:16px Inter,sans-serif;background:#13251b;color:#fff;border:1px solid
 </style></head><body>
 <div id="map"></div>
 <div class="top">
- <div class="pill"><h1>Tiny UK <small>3D v18</small></h1></div>
+ <div class="pill"><h1>Tiny UK <small>3D v19</small></h1></div>
  <div class="pill"><select id="ap"></select></div>
  <div class="pill"><span class="live" id="dot"></span><span id="stat">Loading…</span></div>
  <div class="pill btns"><button id="tilt">2D / 3D</button><button id="spin">⟳ Rotate</button></div>
@@ -267,30 +267,39 @@ function show(p){sel=p.hex;const i=$("info");i.style.display="block";const al=ai
   $("x").onclick=()=>{sel=null;i.style.display="none"}}
 
 async function poll(){if(poll.b)return;poll.b=1;try{await poll2()}finally{poll.b=0}}
+let goodS=0,goodP=0,fullFails=0,lastOK=0;
+async function fetchAny(a){
+  const order=[];for(let i=0;i<SRC.length;i++)for(let j=0;j<PRX.length;j++)order.push([(goodS+i)%SRC.length,(goodP+j)%PRX.length]);
+  // try worker routes first for each source, then direct/relays
+  order.sort((x,y)=>(x[1]===0?0:1)-(y[1]===0?0:1));
+  const t0=performance.now();
+  for(const [si,pi] of order){
+    if(performance.now()-t0>9000)break;
+    try{const S=SRC[si],r=await tf(PRX[pi](S.u(a)),{cache:"no-store"},4000);if(!r.ok)continue;const j=await r.json();
+      const list=S.map?S.map(j):(j.ac||j.aircraft);if(!Array.isArray(list))continue;goodS=si;goodP=pi;return [S,list]}catch(e){}
+  }
+  throw new Error("all feeds busy");
+}
 async function poll2(){
   const a=APS.find(x=>x[0]===cur);if(!a||!scene)return;
-  try{const S=SRC[srcI],r=await tf(PRX[prxI](S.u(a)),{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
-    const j=await r.json(),now=performance.now(),seen=new Set();
-    (S.map?S.map(j):(j.ac||j.aircraft||[])).forEach(x=>{if(x.lat==null)return;seen.add(x.hex);
+  try{const [S,list]=await fetchAny(a),now=performance.now(),seen=new Set();
+    list.forEach(x=>{if(x.lat==null)return;seen.add(x.hex);
       const p=planes[x.hex]||(planes[x.hex]={hex:x.hex}),cs=(x.flight||"").trim();
       Object.assign(p,{lat:x.lat,lon:x.lon,t:now,gs:x.gs,trk:x.track??x.true_heading??p.trk,ground:x.alt_baro==="ground",alt:x.alt_baro==="ground"?0:x.alt_baro,
-        cs,reg:x.r,type:x.t,desc:x.desc,op:x.ownOp,sq:x.squawk,cat:x.category,priv:!airline(cs)&&BIZ.test(x.desc||"")});
+        cs,reg:x.r,type:x.t||p.type,desc:x.desc,op:x.ownOp,sq:x.squawk,cat:x.category,priv:!airline(cs)&&BIZ.test(x.desc||"")});
       const key=(p.type||"")+cs.slice(0,3);if(!p.o||p.k!==key){if(p.o)scene.remove(p.o);p.o=model(p.type,p.cat,cs,p.priv);p.k=key;scene.add(p.o)}
       if(sel===p.hex)show(p)});
     Object.keys(planes).forEach(h=>{if(!seen.has(h)){scene.remove(planes[h].o);delete planes[h]}});
-    fails=0;const all=Object.values(planes),g=all.filter(p=>p.ground).length;
+    fullFails=0;lastOK=Date.now();const all=Object.values(planes),g=all.filter(p=>p.ground).length;
     $("dot").className="live";$("stat").textContent=`Live · ${g} on ground · ${all.length-g} flying nearby`;
-  }catch(e){$("dot").className="live err";$("stat").textContent=SRC[srcI].n+": "+String(e&&e.message||e).slice(0,50);
-    if(++fails>=3){fails=0;prxI=(prxI+1)%PRX.length;if(prxI===0)srcI=(srcI+1)%SRC.length}}
+  }catch(e){fullFails++;
+    const age=lastOK?Math.round((Date.now()-lastOK)/1000):null;
+    if(fullFails>=3||!lastOK){$("dot").className="live err";$("stat").textContent=lastOK?`Reconnecting… last update ${age}s ago`:"Connecting to live feed…"}
+  }
 }
-let EXT=[];
-function circ(a,km,n=96){const r=[];for(let i=0;i<=n;i++){const t=i/n*2*Math.PI;r.push([a[3]+km/(111.32*Math.cos(a[2]*Math.PI/180))*Math.sin(t),a[2]+km/111.32*Math.cos(t)])}return r}
-function only3dAirport(a){const R=4.2,box={type:"Polygon",coordinates:[circ(a,R)]};
-  const m=map.getSource("mask");if(m)m.setData({type:"Feature",geometry:{type:"Polygon",coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]],circ(a,R).reverse()]}});
-  EXT.forEach(([id,f])=>{try{map.setFilter(id,f?["all",f,["within",box]]:["within",box])}catch(e){}})}
 function go(code){const a=APS.find(x=>x[0]===code);only3dAirport(a);cur=code;try{localStorage.setItem("tinyap",code)}catch(e){}
   Object.values(planes).forEach(p=>scene&&scene.remove(p.o));planes={};sel=null;$("info").style.display="none";setOrigin(a);
-  map.jumpTo({center:[a[3],a[2]],zoom:window.__z||15.3,pitch:58,bearing:-20});clearInterval(timer);poll();timer=setInterval(poll,2500)}
+  map.jumpTo({center:[a[3],a[2]],zoom:window.__z||15.3,pitch:58,bearing:-20});clearInterval(timer);poll();timer=setInterval(poll,3000)}
 $("ap").onchange=()=>go($("ap").value);
 $("tilt").onclick=()=>map.easeTo({pitch:map.getPitch()>10?0:60,duration:800});
 let spinning=false;$("spin").onclick=()=>{spinning=!spinning;const st=()=>{if(!spinning)return;map.easeTo({bearing:map.getBearing()+30,duration:4000,easing:t=>t});setTimeout(st,3950)};st()};
