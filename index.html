@@ -59,7 +59,13 @@ const APS=[
 ["EGKB","Biggin Hill",51.3308,0.0325],["EGSC","Cambridge",52.2050,0.1750],["EGTK","Oxford",51.8369,-1.3200],
 ["EGPO","Stornoway",58.2156,-6.3311],["EGPA","Kirkwall",58.9578,-2.9050],["EGPB","Sumburgh",59.8789,-1.2956]];
 const BIZ=/citation|gulfstream|learjet|challenger|global|falcon|phenom|praetor|legacy|pilatus|king air|hawker|honda|cessna|piper|beech|cirrus|diamond|robinson|agusta|eurocopter|airbus helicopters|bell|sikorsky|tbm|vision/i;
-const SRC=["https://api.adsb.lol/v2/point/","https://api.airplanes.live/v2/point/"];
+const SRC=[
+{n:"adsb.lol",u:a=>`https://api.adsb.lol/v2/point/${a[2]}/${a[3]}/25`},
+{n:"adsb.fi",u:a=>`https://opendata.adsb.fi/api/v2/lat/${a[2]}/lon/${a[3]}/dist/25`},
+{n:"airplanes.live",u:a=>`https://api.airplanes.live/v2/point/${a[2]}/${a[3]}/25`},
+{n:"OpenSky",u:a=>`https://opensky-network.org/api/states/all?extended=1&lamin=${a[2]-.4}&lomin=${a[3]-.65}&lamax=${a[2]+.4}&lomax=${a[3]+.65}`,
+ map:d=>(d.states||[]).map(v=>({hex:v[0],flight:v[1],lon:v[5],lat:v[6],alt_baro:v[8]?"ground":(v[7]!=null?v[7]*3.281:null),gs:v[9]!=null?v[9]*1.944:null,track:v[10],squawk:v[14],category:v[17]>=2&&v[17]<=6?"A"+(v[17]-1):null}))}];
+const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([51.8747,-0.3683],14);
@@ -81,8 +87,9 @@ async function loadLayout(a){
     const d=.045,b=[a[2]-d,a[3]-d*1.6,a[2]+d,a[3]+d*1.6].join(",");
     const q=`[out:json][timeout:60];(way["aeroway"](${b});node["aeroway"~"parking_position|gate|holding_position"](${b});way["building"]["aeroway"!~"."](${b}););out geom;`;
     $("stat").textContent="Building the airport…";
-    try{const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q)});data=await r.json();
-      try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}}catch(e){$("stat").textContent="Layout failed, retrying soon";return}
+    for(const o of OVP){try{const r=await fetch(o,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)continue;data=await r.json();break}catch(e){}}
+    if(!data){$("stat").textContent="Layout failed, retrying";setTimeout(()=>cur===a[0]&&loadLayout(a),15000);return}
+    try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}
   }
   if(cur!==a[0])return;
   const els=data.elements||[],order=["building","apron","hangar","terminal","runway","taxiway","taxilane","stopway","rest"];
@@ -133,9 +140,9 @@ function show(p){
 async function poll(){
   const a=APS.find(x=>x[0]===cur);if(!a)return;
   try{
-    const r=await fetch(SRC[srcI]+a[2]+"/"+a[3]+"/25",{cache:"no-store"});
-    if(!r.ok)throw 0;const d=await r.json(),now=performance.now(),seen=new Set();
-    (d.ac||d.aircraft||[]).forEach(x=>{
+    const S=SRC[srcI],r=await fetch(S.u(a),{cache:"no-store"});
+    if(!r.ok)throw 0;const j=await r.json(),now=performance.now(),seen=new Set();
+    (S.map?S.map(j):(j.ac||j.aircraft||[])).forEach(x=>{
       if(x.lat==null)return;seen.add(x.hex);
       const p=planes[x.hex]||(planes[x.hex]={hex:x.hex});
       const ground=x.alt_baro==="ground";
@@ -152,8 +159,8 @@ async function poll(){
     $("list").innerHTML=list.length?list.map(o=>`<div data-h="${esc(o.p.hex)}"><span>${o.p.ground?"🟡":"🔵"} ${esc(o.p.cs||o.p.reg||o.p.hex)}</span><span style="opacity:.7">${esc(o.p.type||"")}</span></div>`).join(""):"<i>No aircraft right now</i>";
     $("list").querySelectorAll("[data-h]").forEach(el=>el.onclick=()=>{const p=planes[el.dataset.h];if(p){map.setView([p.lat,p.lon],Math.max(map.getZoom(),15));show(p)}});
     const g=list.filter(o=>o.p.ground).length;
-    $("dot").className="live";$("stat").textContent=`Live · ${g} on ground · ${list.length-g} flying nearby`;
-  }catch(e){srcI=(srcI+1)%SRC.length;$("dot").className="live err";$("stat").textContent="Data feed hiccup, switching source…"}
+    $("dot").className="live";$("stat").textContent=`Live (${SRC[srcI].n}) · ${g} on ground · ${list.length-g} flying nearby`;
+  }catch(e){$("dot").className="live err";$("stat").textContent="Feed "+SRC[srcI].n+" failed, trying next…";srcI=(srcI+1)%SRC.length}
 }
 function anim(){
   const now=performance.now();
@@ -165,7 +172,7 @@ function anim(){
 function go(code){
   const a=APS.find(x=>x[0]===code);cur=code;try{localStorage.setItem("tinyap",code)}catch(e){}
   Object.values(planes).forEach(p=>map.removeLayer(p.m));planes={};sel=null;$("info").style.display="none";
-  map.setView([a[2],a[3]],14);loadLayout(a);clearInterval(timer);poll();timer=setInterval(poll,2500);
+  map.setView([a[2],a[3]],14);loadLayout(a);clearInterval(timer);poll();timer=setInterval(poll,SRC[srcI].n==="OpenSky"?10000:2500);
 }
 go(start);anim();
 }
