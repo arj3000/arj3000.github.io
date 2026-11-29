@@ -209,10 +209,10 @@ const LOADED={},LIVIDX={},texC={};
 function tex(u){if(!texC[u]){const t=new THREE.TextureLoader().load(u);t.flipY=false;t.encoding=THREE.sRGBEncoding;texC[u]=t}return texC[u]}
 function need(k){if(LOADED[k])return;LOADED[k]="loading";const c=FGM[k];
   new THREE.GLTFLoader().load(c[0],g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m);m.userData.b=b;LOADED[k]=m;
-    Object.values(planes).forEach(p=>{if((T2K[p.type]||[]).includes(k))p.k=null});poll()},undefined,()=>{LOADED[k]="fail"})}
+    Object.values(planes).forEach(p=>{p.k=null});poll()},undefined,()=>{LOADED[k]="fail"})}
 const ALIAS={NSZ:"NAX",NOZ:"NAX",TVF:"TRA",EWG:"EWE",BCS:"DHK",DHL:"DHK",JFA:"DHK",EJU:"EZY",EZS:"EZY",SHT:"BAW",CFE:"BAW",EFW:"BAW",WUK:"WZZ",EAI:"EIN",RUK:"RYR",TFL:"TOM",TUI:"TOM",KLC:"KLM",IBS:"IBE"};
-function realModel(type,cs){
-  const ks=T2K[type];if(!ks)return null;
+function realModel(type,cs,cat){
+  let ks=T2K[type];if(!ks){const k=cat==='A7'?'b06':(cat==='A1'||cat==='A2')?'c750':cat==='A5'?'b77w':'a320';ks=[k];type=Object.keys(FGM[k][3])[0]}
   const code0=(/^([A-Z]{3})\d/.exec(cs||"")||[])[1],code=ALIAS[code0]||code0;
   const k=ks.find(x=>code&&LIVIDX[x]&&LIVIDX[x][code]!==undefined)||ks[0];
   need(k);const M=LOADED[k];if(!M||typeof M==="string")return null;
@@ -229,10 +229,8 @@ function realModel(type,cs){
   w.add(inner);w.scale.set(1,c[3][type]/(b.max.x-b.min.x),1);return w;
 }
 function model(type,cat,cs,priv){
-  const rm=realModel(type,cs);if(rm)return rm;
+  const rm=realModel(type,cs,cat);if(rm)return rm;
   // no homemade shapes: until a real model is ready, show nothing (callsign label still shows)
-  if(T2K[type])return new THREE.Group();
-  const ks=['a320','b738','e190','c750','b06'],k=/^(A[1-7]|L)/.test(cat||'')?null:null;
   return new THREE.Group();
   const d=D[type]||CATD[cat]||CATD.A3,al=airline(cs),body=al?al[1]:"#f4f6f8",tail=al?al[2]:priv?"#ff6fb5":"#7d8a96",k=(D[type]?type:"c"+cat)+body+tail;
   if(!geoCache[k])geoCache[k]=build(d,body,tail);
